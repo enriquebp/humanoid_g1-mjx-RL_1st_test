@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>G1 with MJX: learning guide</title>
+<meta name="claude:search" content="Step-by-step robotics learning guide: install MuJoCo and MJX, build a scene with the Unitree G1 humanoid, a table, a hammer and a human hand, simulate thousands of worlds on a Colab GPU, train with Brax PPO, verify with video, export to ONNX and run sim2sim in MuJoCo CPU. Includes diagrams, commented code, scene images, RL concepts and a table of version errors.">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column (~70ch) with figures that can widen; side table of contents on wide screens. */
+:root{
+  --bg:#f5f7f9; --panel:#ffffff; --fg:#17202b; --muted:#56657a; --line:#d5dde6;
+  --accent:#d98a00; --accent-soft:#fff3d6; --steel:#2b5d8a; --steel-soft:#e3eef8;
+  --ok:#1d7a4a; --bad:#b3362c; --code-bg:#eef2f6;
+  --f-display:"Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --f-body:"IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#10161d; --panel:#17202a; --fg:#e4eaf1; --muted:#9aa9bb; --line:#2a3644;
+  --accent:#f2a91f; --accent-soft:#3a2c0e; --steel:#7fb3e0; --steel-soft:#1b2d40;
+  --ok:#5cc98d; --bad:#f07c71; --code-bg:#0c1117; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10161d; --panel:#17202a; --fg:#e4eaf1; --muted:#9aa9bb; --line:#2a3644;
+  --accent:#f2a91f; --accent-soft:#3a2c0e; --steel:#7fb3e0; --steel-soft:#1b2d40;
+  --ok:#5cc98d; --bad:#f07c71; --code-bg:#0c1117; color-scheme:dark}
+
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:16px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 4rem}
+.wrap{max-width:1120px;margin:0 auto;display:grid;grid-template-columns:200px minmax(0,1fr);gap:3rem}
+@media (max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)} nav.toc{display:none}}
+nav.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 1.5rem);align-self:start;font-size:.88rem;padding-top:3rem}
+nav.toc a{display:block;color:var(--muted);text-decoration:none;padding:.25rem 0 .25rem .75rem;border-left:2px solid var(--line)}
+nav.toc a:hover,nav.toc a:focus-visible{color:var(--fg);border-left-color:var(--accent);outline:none}
+main{min-width:0}
+header.top{padding-block:3rem 1.5rem;border-bottom:1px solid var(--line);margin-bottom:2rem}
+.eyebrow{font-family:var(--f-mono);font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;line-height:1.2;margin:0}
+h1{font-size:clamp(2rem,5vw,2.8rem);margin-top:.5rem}
+h2{font-size:1.6rem;margin-top:3.5rem;margin-bottom:1rem;padding-top:1rem;border-top:1px solid var(--line)}
+h3{font-size:1.15rem;margin-top:2rem;margin-bottom:.5rem}
+p,li{max-width:70ch}
+.lede{font-size:1.12rem;color:var(--muted);max-width:62ch;margin-top:.75rem}
+a{color:var(--steel)}
+code{font-family:var(--f-mono);font-size:.86em;background:var(--code-bg);padding:.1em .35em;border-radius:4px}
+pre{font-family:var(--f-mono);font-size:.84rem;line-height:1.55;background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:1rem 1.1rem;overflow-x:auto;margin:1rem 0}
+pre code{background:none;padding:0;font-size:inherit}
+pre .c{color:var(--muted)} pre .k{color:var(--steel);font-weight:600} pre .s{color:var(--ok)} pre .hl{background:var(--accent-soft)}
+pre.mermaid{background:var(--panel);text-align:center}
+figure{margin:1.5rem 0}
+figure img{display:block;width:100%;border-radius:8px;border:1px solid var(--line)}
+figcaption{font-size:.88rem;color:var(--muted);margin-top:.5rem}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem}
+.figs figure{margin:0}
+.tbl{overflow-x:auto;margin:1rem 0}
+table{border-collapse:collapse;width:100%;font-size:.92rem;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:.55rem .7rem;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--f-display);font-weight:500;color:var(--muted);font-size:.85rem}
+.note{background:var(--steel-soft);border-radius:8px;padding:1rem 1.2rem;margin:1.25rem 0}
+.note strong:first-child{display:block;font-family:var(--f-display);margin-bottom:.25rem}
+.warn{background:var(--accent-soft)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.75rem;margin:1.25rem 0;padding:0;list-style:none}
+.steps li{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.9rem 1rem}
+.steps b{font-family:var(--f-mono);color:var(--accent);font-size:.8rem;display:block}
+.big{font-family:var(--f-display);font-size:2rem;font-weight:700;line-height:1}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1.25rem 0}
+@media (max-width:520px){.cmp{grid-template-columns:1fr}}
+.cmp>div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:1rem}
+.cmp .lbl{font-size:.85rem;color:var(--muted)}
+.bar{height:10px;border-radius:5px;background:var(--steel);margin-top:.6rem}
+.ok{color:var(--ok)} .bad{color:var(--bad)}
+dl.gloss{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.4rem 1.2rem}
+dl.gloss dt{font-family:var(--f-mono);font-weight:600;font-size:.9rem}
+dl.gloss dd{margin:0;color:var(--muted)}
+@media (max-width:520px){dl.gloss{grid-template-columns:1fr} dl.gloss dd{margin-bottom:.6rem}}
+
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0}
+*{box-sizing:border-box}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+<nav class="toc" aria-label="Contents">
+  <a href="#map">Project map</a>
+  <a href="#step1">Step 1 · Setup</a>
+  <a href="#step2">Step 2 · Scene</a>
+  <a href="#step3">Step 3 · Many worlds</a>
+  <a href="#step4">Step 4 · PPO</a>
+  <a href="#step5">Step 5 · Verify</a>
+  <a href="#step6">Step 6 · Export and sim2sim</a>
+  <a href="#concepts">RL concepts</a>
+  <a href="#versions">Version problems</a>
+  <a href="#glossary">Glossary</a>
+  <a href="#next">What comes next</a>
+</nav>
+
+<main>
+<header class="top">
+  <div class="eyebrow">Unitree G1 · MuJoCo MJX · Brax PPO</div>
+  <h1>From a robot that falls over to a walking policy on a laptop</h1>
+  <p class="lede">A guide to steps 1 to 6 of the project: what each file does, why, and what we learned along the way. Written to come back to when we build our own tool-handover environment.</p>
+</header>
+
+<p>The final goal of the project is a G1 standing next to a side table that turns its torso, picks up a tool and hands it to a worker standing on a platform, without straining the worker's shoulder. Getting there needs reinforcement learning (RL), and RL needs hundreds of millions of simulated steps. These six steps build that foundation, end to end.</p>
+
+<ol class="steps">
+  <li><b>STEP 1</b>Install MuJoCo + MJX and load the G1</li>
+  <li><b>STEP 2</b>Our own scene: table, hammer, human hand</li>
+  <li><b>STEP 3</b>Thousands of worlds at once on the Colab GPU</li>
+  <li><b>STEP 4</b>First PPO training run with Playground</li>
+  <li><b>STEP 5</b>Check it visually: video and tracking plot</li>
+  <li><b>STEP 6</b>Export to ONNX and run it in MuJoCo CPU (sim2sim)</li>
+</ol>
+
+<h2 id="map">Project map</h2>
+<p>The development PC has no NVIDIA GPU, so the work is split: scenes are built and inspected on the PC (CPU is enough), and simulation at scale and training happen on Google Colab with its free T4 GPU. The trained policy then comes back to the PC.</p>
+
+<pre class="mermaid">
+flowchart LR
+  subgraph PC["PC (Windows, CPU)"]
+    A["Scene XML<br/>models/unitree_g1/"] --> B["MuJoCo viewer<br/>python step2_scene.py --view"]
+    N["policy_g1.npz / .onnx"] --> V["step6_sim2sim.py<br/>MuJoCo CPU + keyboard"]
+  end
+  subgraph CO["Google Colab (T4 GPU)"]
+    C["MJX + vmap<br/>4,096 worlds"]
+    D["Brax PPO<br/>8,192 worlds"] --> E["policy_g1.pkl<br/>reward_curve.png"]
+    E --> F["step5: video + plot"]
+    E --> G["step6_export.py"]
+  end
+  A -->|GitHub| C
+  G -->|download| N
+</pre>
+
+<div class="tbl"><table>
+<thead><tr><th>File</th><th>What it is for</th></tr></thead>
+<tbody>
+<tr><td><code>models/unitree_g1/</code></td><td>Editable copy of the Menagerie G1 + our scene <code>tools_scene.xml</code>.</td></tr>
+<tr><td><code>models/g1_playground/</code></td><td>The G1 XML used by Playground's joystick environment (for sim2sim).</td></tr>
+<tr><td><code>step1_test_g1.py</code></td><td>Loads the G1 and runs physics steps on CPU and in MJX.</td></tr>
+<tr><td><code>step2_scene.py</code></td><td>Simulates our scene and opens the viewer with the moving hand.</td></tr>
+<tr><td><code>step3_many_worlds.py</code></td><td>Simulates N worlds in parallel with <code>vmap</code> and measures the speed.</td></tr>
+<tr><td><code>step3_colab.ipynb</code>, <code>step4_colab.ipynb</code></td><td>Colab notebooks with the library versions pinned.</td></tr>
+<tr><td><code>step4_train_g1.py</code></td><td>Trains the G1 to walk with PPO (Playground environment).</td></tr>
+<tr><td><code>step5_view_g1.py</code></td><td>Video and commanded-vs-actual velocity plot of the trained policy.</td></tr>
+<tr><td><code>step6_export.py</code></td><td>Policy → numpy weights and ONNX, with a consistency check.</td></tr>
+<tr><td><code>step6_sim2sim.py</code></td><td>Runs the policy in plain MuJoCo on the CPU, with keyboard control.</td></tr>
+</tbody></table></div>
+
+<h2 id="step1">Step 1 · Setup and a first G1</h2>
+<h3>What was installed</h3>
+<ul>
+  <li><strong>mujoco</strong>: the classic physics simulator, written in C, for the CPU. It also ships the viewer.</li>
+  <li><strong>mujoco-mjx</strong>: the same physics rewritten in JAX, to run on a GPU and in parallel.</li>
+  <li><strong>jax</strong>: a numerical computing library that compiles code for CPU or GPU.</li>
+  <li><strong>MuJoCo Menagerie</strong>: the official collection of robot models. We use <code>unitree_g1/scene_mjx.xml</code>, the G1 version prepared for MJX.</li>
+</ul>
+
+<h3>The two key pieces: MjModel and MjData</h3>
+<pre class="mermaid">
+flowchart LR
+  X["scene_mjx.xml"] -->|from_xml_path| M["MjModel<br/>what does NOT change<br/>bodies, masses, joints"]
+  M --> D["MjData<br/>what DOES change<br/>qpos, qvel, ctrl, time"]
+  D -->|mj_step| D
+  M -->|mjx.put_model| MM["mjx.Model (GPU)"]
+  D -->|mjx.put_data| MD["mjx.Data (GPU)"]
+  MD -->|jax.jit mjx.step| MD
+</pre>
+<pre><code><span class="k">model</span> = mujoco.MjModel.from_xml_path(SCENE)    <span class="c"># the robot: 31 bodies, 29 motors</span>
+<span class="k">data</span>  = mujoco.MjData(model)                     <span class="c"># its state</span>
+mujoco.mj_step(model, data)                      <span class="c"># 1 physics step on the CPU (4 ms)</span>
+
+mjx_model = mjx.put_model(model)                 <span class="c"># copy to JAX</span>
+mjx_data  = mjx.put_data(model, data)
+step = jax.jit(mjx.step)                         <span class="c"># compile once...</span>
+mjx_data = step(mjx_model, mjx_data)             <span class="c"># ...then it runs fast</span></code></pre>
+<p>Result on the PC: the first MJX step takes about 7 s (compiling) and the next 100 take about 0.7 s. The robot falls because nothing controls it yet: that is exactly what the policy will learn.</p>
+
+<h2 id="step2">Step 2 · The task scene</h2>
+<div class="figs">
+  <figure><img src="img/scene.png" alt="G1 standing next to a table with a hammer; in front, a grey platform and a sphere that represents the worker's hand" width="640" height="480"><figcaption>The scene: G1, side table with a hammer, the worker's platform (grey) and hand (sphere).</figcaption></figure>
+  <figure><img src="img/top_view.png" alt="Top view: platform on one side, hand in front, G1 in the middle and the table with the hammer next to it" width="640" height="480"><figcaption>Top view: how the objects are laid out on the floor.</figcaption></figure>
+</div>
+
+<p>The scene is <code>models/unitree_g1/tools_scene.xml</code>. It reuses the official G1 scene with an <code>include</code> and adds four things. Units: meters, kilograms and radians; the G1 stands at the origin facing +x.</p>
+
+<div class="tbl"><table>
+<thead><tr><th>Object</th><th>MuJoCo type</th><th>Position</th><th>Behaviour</th></tr></thead>
+<tbody>
+<tr><td>Table</td><td>body with no joint</td><td>(0.15, 0.55), top at 0.72 m</td><td>Fixed, never moves.</td></tr>
+<tr><td>Hammer</td><td>body with a <code>freejoint</code></td><td>on the table</td><td>6 degrees of freedom: falls, rolls, can be pushed.</td></tr>
+<tr><td>Platform</td><td>geom without collision</td><td>x = 1.3, 0.6 m high</td><td>Visual only for now (the G1 passes through it when it falls).</td></tr>
+<tr><td>Human hand</td><td>body with <code>mocap="true"</code></td><td>(0.75, 0, 1.45)</td><td>Moved by our code, not by physics. Real data (HOH, Xsens) will go here.</td></tr>
+</tbody></table></div>
+
+<pre><code><span class="c">&lt;!-- Hammer: freejoint = a free object --&gt;</span>
+&lt;body name=<span class="s">"hammer"</span> pos=<span class="s">"0.15 0.55 0.74"</span>&gt;
+  &lt;freejoint name=<span class="s">"hammer_free"</span>/&gt;
+  &lt;geom name=<span class="s">"hammer_handle"</span> type=<span class="s">"capsule"</span> size=<span class="s">"0.015 0.12"</span> mass=<span class="s">"0.25"</span> .../&gt;
+  &lt;geom name=<span class="s">"hammer_head"</span>   type=<span class="s">"box"</span> size=<span class="s">"0.05 0.02 0.02"</span> mass=<span class="s">"0.45"</span> .../&gt;
+&lt;/body&gt;
+
+<span class="c">&lt;!-- Worker's hand: mocap = we move it ourselves --&gt;</span>
+&lt;body name=<span class="s">"human_hand"</span> <span class="hl">mocap="true"</span> pos=<span class="s">"0.75 0 1.45"</span>&gt;
+  &lt;geom type=<span class="s">"sphere"</span> size=<span class="s">"0.045"</span> contype=<span class="s">"0"</span> conaffinity=<span class="s">"0"</span>/&gt;
+&lt;/body&gt;</code></pre>
+
+<h3>Collisions as explicit pairs</h3>
+<figure><img src="img/collisions.png" alt="The G1 drawn only with its green collision shapes (capsules and spheres) next to the table" width="640" height="480"><figcaption>What the physics "sees": the G1 does not collide with its detailed meshes, but with simple capsules and spheres (green).</figcaption></figure>
+<p>In the MJX model of the G1, parts do not collide with each other by default (<code>contype="0"</code>). Every collision that matters is declared as a pair. This is faster on a GPU, because only contacts that exist are computed, but it means we must declare ours:</p>
+<pre><code>&lt;contact&gt;
+  &lt;pair geom1=<span class="s">"hammer_handle"</span> geom2=<span class="s">"table_top"</span> condim=<span class="s">"3"</span>/&gt;
+  &lt;pair geom1=<span class="s">"hammer_head"</span>   geom2=<span class="s">"table_top"</span> condim=<span class="s">"3"</span>/&gt;
+  &lt;pair geom1=<span class="s">"hammer_handle"</span> geom2=<span class="s">"floor"</span> condim=<span class="s">"3"</span>/&gt;
+  &lt;pair geom1=<span class="s">"hammer_handle"</span> geom2=<span class="s">"right_hand_collision"</span> condim=<span class="s">"3"</span>/&gt;
+  ...
+&lt;/contact&gt;</code></pre>
+<div class="note warn"><strong>Path detail</strong>If the scene lives in a different folder and includes the G1 XML, MuJoCo looks for the meshes (<code>.STL</code>) in the wrong place. That is why our scene sits next to the G1, in the copy <code>models/unitree_g1/</code>.</div>
+
+<h3>Moving the mocap hand</h3>
+<pre><code><span class="k">def</span> move_hand(t):
+    <span class="c">"""Test trajectory. Later: real data from the HOH dataset."""</span>
+    <span class="k">return</span> np.array([0.75, 0.25*np.sin(t), 1.45 + 0.1*np.sin(2*t)])
+
+data.mocap_pos[0] = move_hand(data.time)   <span class="c"># before every mj_step</span></code></pre>
+<p>Check: after 1 simulated second in MJX the hammer is still at 0.738 m (table top at 0.72 m + handle radius): it does not sink through the table.</p>
+<figure><img src="img/fall.png" alt="The G1 lying on the floor after falling, with the table and hammer untouched" width="640" height="480"><figcaption>1.5 s later: the G1 has fallen (no policy yet) and the hammer is still in place.</figcaption></figure>
+
+<h2 id="step3">Step 3 · Thousands of worlds on the GPU</h2>
+<p>RL learns by trial and error. With a single world it would take weeks; with thousands in parallel, minutes or hours. <code>step3_many_worlds.py</code> combines three JAX tools:</p>
+
+<pre class="mermaid">
+flowchart TB
+  K["4,096 random keys"] -->|"vmap(make_world)"| W["4,096 worlds<br/>hammer at different spots (±10 cm)"]
+  W -->|"jit(vmap(simulate))"| G["GPU: all at once"]
+  subgraph simulate["simulate(one world)"]
+    S1["lax.scan: 250 × mjx.step"]
+  end
+  G --- simulate
+  G --> R["4,096 final states<br/>is the hammer still on the table?"]
+</pre>
+
+<div class="tbl"><table>
+<thead><tr><th>Tool</th><th>What it does</th><th>Analogy</th></tr></thead>
+<tbody>
+<tr><td><code>jax.vmap</code></td><td>Turns a function for ONE world into one for N worlds.</td><td>You write the recipe for one dish; vmap cooks 4,096 at once.</td></tr>
+<tr><td><code>jax.lax.scan</code></td><td>A loop that JAX can compile as a whole.</td><td>A <code>for</code> loop that does not go back to Python on every turn.</td></tr>
+<tr><td><code>jax.jit</code></td><td>Compiles everything into one program for the GPU.</td><td>Slow the first time (compiling), fast afterwards.</td></tr>
+</tbody></table></div>
+
+<pre><code><span class="k">def</span> make_world(key):
+    offset = jax.random.uniform(key, (2,), minval=-0.1, maxval=0.1)
+    <span class="k">return</span> mjx_data.replace(qpos=mjx_data.qpos.at[adr:adr+2].add(offset))
+
+<span class="k">def</span> simulate(d):
+    <span class="k">def</span> one_step(d, _): <span class="k">return</span> mjx.step(mjx_model, d), None
+    d, _ = jax.lax.scan(one_step, d, None, length=250)   <span class="c"># 1 simulated second</span>
+    <span class="k">return</span> d
+
+worlds = jax.jit(jax.vmap(make_world))(keys)
+final  = jax.jit(jax.vmap(simulate))(worlds)</code></pre>
+
+<h3>Result</h3>
+<div class="cmp">
+  <div><div class="lbl">PC · CPU · 16 worlds</div><div class="big">2,332</div><div class="lbl">physics steps / s</div><div class="bar" style="width:5%"></div></div>
+  <div><div class="lbl">Colab · Tesla T4 · 4,096 worlds</div><div class="big">47,020</div><div class="lbl">physics steps / s · about 20× more</div><div class="bar" style="width:100%"></div></div>
+</div>
+<p>All 4,096 hammers stayed on their tables. The first run on Colab took 110 s, almost all of it compilation.</p>
+<div class="note"><strong>Why step 2 was slower on the GPU (70 s)</strong>A single world driven by a Python <code>for</code> loop sends 250 small orders to the GPU, one per step. A GPU is like a 4,000-seat bus: carrying one passenger and stopping at every corner is worse than taking a car (the CPU). Full, and in a single trip (<code>scan</code> + <code>jit</code>), it wins by far.</div>
+<p>Room for improvement: the scene has about 60 collision pairs computed in every world. Removing the unnecessary ones speeds up the simulation.</p>
+
+<h2 id="step4">Step 4 · First PPO training run</h2>
+<p>Before designing our own task, we train an environment that ships with Playground, <code>G1JoystickFlatTerrain</code>: the G1 learns to walk at the velocity a "joystick" asks for. It shows every piece of a training run working together.</p>
+
+<h3>The PPO loop</h3>
+<pre class="mermaid">
+flowchart LR
+  P["Policy (actor)<br/>observation → 29 actions"] -->|acts| E["8,192 G1s in MJX<br/>20 steps each"]
+  E -->|"observations + rewards"| B["Batch of experience"]
+  B --> V["Critic (value)<br/>better or worse than expected?"]
+  V -->|advantage| U["Update the networks<br/>limited change (clip 0.2)"]
+  U --> P
+  U -.->|"every so often"| EV["Evaluation<br/>prints the reward"]
+</pre>
+
+<h3>What an environment contains</h3>
+<div class="tbl"><table>
+<thead><tr><th>Piece</th><th>In G1JoystickFlatTerrain</th><th>In our task (future)</th></tr></thead>
+<tbody>
+<tr><td><code>reset</code></td><td>G1 standing with some randomness + a target velocity</td><td>G1 standing, hammer on the table, a human trajectory from the dataset</td></tr>
+<tr><td><code>step(action)</code></td><td>Applies the action, advances physics, computes the reward</td><td>The same, also moving the mocap hand</td></tr>
+<tr><td>Observation (actor)</td><td>103 numbers: joints, IMU, command, last action, gait clock</td><td>Only what can be measured on the real robot, including the human hand with noise and delay</td></tr>
+<tr><td>Observation (critic)</td><td>216 numbers: also exact velocities, contact forces…</td><td>The full state, including the human shoulder effort</td></tr>
+<tr><td>Action</td><td>29 motor target positions</td><td>The same</td></tr>
+<tr><td>Reward</td><td>+track the velocity, −falling, −energy, −jerky motion</td><td>+grasp, +turn, +hand over, −human shoulder torque (<code>mj_inverse</code>)</td></tr>
+</tbody></table></div>
+<div class="note"><strong>A critic with privileged information</strong>The critic is only used during training, so it can see things the real robot will never know. The policy, which is what gets deployed, only sees what can be measured. We will use the same idea for the human hand.</div>
+
+<h3>The script, block by block</h3>
+<pre><code><span class="c"># 1) Environment: scene + observation + reward + reset, all in JAX</span>
+env = registry.load(<span class="s">"G1JoystickFlatTerrain"</span>)
+
+<span class="c"># 2) The hyperparameters the authors used</span>
+ppo_params = locomotion_params.brax_ppo_config(<span class="s">"G1JoystickFlatTerrain"</span>)
+ppo_params.num_timesteps = 100_000_000         <span class="c"># theirs: 200 M</span>
+
+<span class="c"># 3) 512-256-128 networks: policy (state) and critic (privileged_state)</span>
+net_config = dict(ppo_params).pop(<span class="s">"network_factory"</span>)
+network_factory = functools.partial(ppo_networks.make_ppo_networks, **net_config)
+
+<span class="c"># 4) Train: Brax runs the collect → evaluate → update loop</span>
+make_policy, policy_params, _ = ppo.train(**params,
+    environment=env, eval_env=registry.load(ENV_NAME),
+    network_factory=network_factory, progress_fn=progress,
+    wrap_env_fn=wrapper.wrap_for_brax_training)   <span class="c"># vmap + auto-reset</span>
+
+<span class="c"># 5) Save the brain and the curve</span>
+pickle.dump(policy_params, open(<span class="s">"policy_g1.pkl"</span>, <span class="s">"wb"</span>))</code></pre>
+
+<div class="tbl"><table>
+<thead><tr><th>Hyperparameter</th><th>Value</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>num_envs</code></td><td>8,192</td><td>Worlds in parallel</td></tr>
+<tr><td><code>num_timesteps</code></td><td>100 M (original 200 M)</td><td>Total steps of experience</td></tr>
+<tr><td><code>unroll_length</code></td><td>20</td><td>Consecutive steps each world plays before learning</td></tr>
+<tr><td><code>episode_length</code></td><td>1,000</td><td>Maximum length of one attempt (20 s)</td></tr>
+<tr><td><code>discounting</code></td><td>0.97</td><td>Weight of future rewards relative to immediate ones</td></tr>
+<tr><td><code>clipping_epsilon</code></td><td>0.2</td><td>How much the policy may change in each update</td></tr>
+<tr><td><code>learning_rate</code></td><td>3·10⁻⁴</td><td>Size of each weight adjustment</td></tr>
+<tr><td><code>entropy_cost</code></td><td>0.005</td><td>Bonus for keeping on exploring</td></tr>
+</tbody></table></div>
+
+<h3>Training runs</h3>
+<div class="tbl"><table>
+<thead><tr><th>Run</th><th>Steps</th><th>Time on a T4</th><th>Reward</th><th>Reading</th></tr></thead>
+<tbody>
+<tr><td>Quick test</td><td>20,480 (64 worlds)</td><td>2.8 min</td><td>−4.97</td><td>Means nothing yet: it only checks that the whole pipeline works.</td></tr>
+<tr><td>1</td><td>21.8 M</td><td>16.8 min</td><td>final −1.96</td><td>Some progress, but it does not walk yet. Files were lost when Colab disconnected.</td></tr>
+<tr><td>2</td><td>102.7 M</td><td>58.5 min</td><td><strong>−6.44 → +11.97</strong></td><td>It walks. Saved to Google Drive (<code>MyDrive/G1</code>).</td></tr>
+</tbody></table></div>
+<figure><img src="../media/reward_curve.png" alt="Reward curve of the 100 M step run: from −6.4 up to about +12, still rising at the end" width="640" height="480"><figcaption>Run 2: quick early jump (it stops falling straight away), slow phase, steep climb between 27 M and 75 M steps (it discovers how to walk), and slower growth at the end. It had not flattened yet: 200 M steps would likely help.</figcaption></figure>
+
+<h2 id="step5">Step 5 · Does it really walk?</h2>
+<p>The curve says the score goes up, not that the robot walks well. To know that, we have to <strong>watch it</strong>. <code>step5_view_g1.py</code> rebuilds the network, loads the saved weights, and drives one G1 through a fixed joystick script while recording a video and the velocities:</p>
+<div class="tbl"><table>
+<thead><tr><th>Seconds</th><th>Command</th><th>Forward</th><th>Lateral</th><th>Turn</th></tr></thead>
+<tbody>
+<tr><td>0–3</td><td>walk straight</td><td>0.5 m/s</td><td>0</td><td>0</td></tr>
+<tr><td>3–6</td><td>walk while turning left</td><td>0.5 m/s</td><td>0</td><td>0.8 rad/s</td></tr>
+<tr><td>6–8</td><td>side step</td><td>0</td><td>0.3 m/s</td><td>0</td></tr>
+<tr><td>8–10</td><td>stop</td><td>0</td><td>0</td><td>0</td></tr>
+</tbody></table></div>
+<pre><code>state.info[<span class="s">"command"</span>] = jnp.array(cmd)     <span class="c"># we "move the joystick"</span>
+action, _ = policy(state.obs, key)          <span class="c"># the policy decides (deterministic)</span>
+state = step(state, action)                 <span class="c"># physics moves forward</span></code></pre>
+<p>What to look for in the video:</p>
+<ul>
+  <li><strong>Does it fall?</strong> The bare minimum. Result: <strong>0 falls</strong>.</li>
+  <li><strong>Does it follow the command</strong> in speed and direction? The plot answers this: dashed line = commanded, coloured line = actual.</li>
+  <li><strong>Does it walk naturally, or cheat?</strong> Dragging feet, hopping, jittering or very wide legs are signs of reward hacking.</li>
+</ul>
+<p>Reading of our run: forward tracking is good (about 0.45 of 0.5 m/s, with the zig-zag of each step), turning goes the right way but slowly (about 0.3 of 0.8 rad/s), side stepping is weak, and stopping takes about 2 s. That fits a curve that was still rising: a policy first learns not to fall and to walk forward; turning and side stepping come later.</p>
+
+<h2 id="step6">Step 6 · Export and sim2sim</h2>
+<p><strong>sim2sim</strong> means: trained in one simulator, tested in another. If the policy only works in the simulator it was trained in, it is exploiting quirks of that simulator and has no chance on the real robot. Here we train in MJX on a GPU and test in the C version of MuJoCo on a CPU, the same check we will later do in <code>unitree_mujoco</code>.</p>
+
+<h3>6a · Taking the brain out of JAX</h3>
+<p><code>policy_g1.pkl</code> can only be opened with Brax installed. <code>step6_export.py</code> (on Colab) pulls out the numbers and writes them in two formats anyone can read:</p>
+<ul>
+  <li><code>policy_g1.npz</code>: the weights as numpy arrays (normalizer mean and std + 4 layers).</li>
+  <li><code>policy_g1.onnx</code>: the same network in ONNX, the standard format for deployment on the real robot.</li>
+</ul>
+<pre class="mermaid">
+flowchart LR
+  O["observation (103)"] --> N["(x − mean) / std"]
+  N --> L1["Dense 512 + swish"] --> L2["Dense 256 + swish"] --> L3["Dense 128 + swish"] --> L4["Dense 58"]
+  L4 --> S["first 29 = mean action"] --> T["tanh → action (29)"]
+</pre>
+<p>The script then feeds the same observations to the JAX, numpy and ONNX versions and checks that they give the same action (maximum difference below 10⁻³).</p>
+
+<h3>6b · The policy in MuJoCo CPU</h3>
+<p><code>step6_sim2sim.py</code> rewrites on the CPU what the Playground environment did on every step. Getting each detail identical to training is the whole job:</p>
+<div class="tbl"><table>
+<thead><tr><th>Detail</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Control step / physics step</td><td>0.02 s / 0.002 s → 10 substeps per decision</td></tr>
+<tr><td>Default pose</td><td>keyframe <code>knees_bent</code></td></tr>
+<tr><td>Motor targets</td><td>default pose + 0.5 × action</td></tr>
+<tr><td>Observation (103)</td><td>pelvis velocity 3 · gyro 3 · gravity in the pelvis frame 3 · command 3 · joint angles − default 29 · joint velocities 29 · last action 29 · cos/sin of the gait phase 4</td></tr>
+<tr><td>Gait clock</td><td>two phases (left/right foot) half a cycle apart, 1.25 cycles per second</td></tr>
+</tbody></table></div>
+<pre><code><span class="k">def</span> step(self, d):
+    action = self.policy(self.observe(d))           <span class="c"># observe → decide</span>
+    d.ctrl[:] = self.default_pose + 0.5 * action     <span class="c"># motor targets</span>
+    <span class="k">for</span> _ <span class="k">in</span> range(10):                             <span class="c"># 10 × 2 ms = 0.02 s</span>
+        mujoco.mj_step(self.m, d)
+    self.last_action = action
+    self.phase = advance(self.phase)                 <span class="c"># gait clock</span></code></pre>
+<figure><img src="../media/g1_frames.png" alt="Five frames of the G1 walking and turning in MuJoCo CPU" width="2400" height="360"><figcaption>Frames of the G1 driven by the exported policy in MuJoCo CPU.</figcaption></figure>
+<div class="tbl"><table>
+<thead><tr><th>Command</th><th>Commanded</th><th>Actual (CPU, mean of the 2nd half)</th></tr></thead>
+<tbody>
+<tr><td>Straight</td><td>0.5 m/s</td><td class="ok">0.44 m/s</td></tr>
+<tr><td>Turn</td><td>0.8 rad/s</td><td>0.30 rad/s (same as in MJX)</td></tr>
+<tr><td>Side step</td><td>0.3 m/s</td><td class="ok">0.21 m/s</td></tr>
+<tr><td>Stop</td><td>0</td><td class="ok">0.00</td></tr>
+</tbody></table></div>
+<p><strong>Zero falls</strong> in 10 s, and the numpy and ONNX versions give identical results. The policy does not depend on MJX tricks: it transfers to another simulator with the same physics. In the interactive viewer you can drive it with the arrow keys (and J/L for side steps) and push it with Ctrl + right-drag to test its balance.</p>
+<figure><img src="../media/velocity_tracking_cpu.png" alt="Three plots of commanded versus actual velocity over 10 seconds in MuJoCo CPU" width="800" height="700"><figcaption>Joystick tracking in MuJoCo CPU: forward, lateral and turn velocity, commanded (dashed) and actual.</figcaption></figure>
+
+<h2 id="concepts">Reinforcement learning concepts</h2>
+<p>Reinforcement learning works like someone learning a video game without reading the manual: they try things, see how many points they get, and repeat what works. These are the terms that show up during training.</p>
+
+<pre class="mermaid">
+flowchart LR
+  O["Observation<br/>103 numbers"] --> P["Policy"]
+  P --> A["Action<br/>29 motors"]
+  A --> F["MJX physics<br/>10 × 2 ms"]
+  F --> R["Reward"]
+  F --> O
+  R -.->|"PPO adjusts"| P
+</pre>
+<p class="lbl" style="color:var(--muted);font-size:.88rem">One step: look, decide, act and get points. It repeats 50 times per second.</p>
+
+<h3>Step</h3>
+<p>One "turn" of the robot. For the G1 a step lasts <strong>0.02 s</strong> (50 per second); inside it, the physics advances 10 times by 2 ms to stay accurate. In a video game it would be one frame in which you press a button.</p>
+
+<h3>Observation</h3>
+<p>What the robot "feels" at the start of the step: 103 numbers with the angles and velocities of its joints, its tilt according to the IMU, the velocity the joystick asks for, its last action and the gait clock. For example: "I am tilted 5° forward, my left knee is bent and I am asked to go at 0.5 m/s". The critic gets an extended version with privileged information (privileged state, 216 numbers).</p>
+
+<h3>Action</h3>
+<p>What the robot decides to do: 29 numbers, one per motor, saying how much to move each joint relative to the default pose. For example: "bend the right knee a bit more".</p>
+
+<h3>Reward and reward terms</h3>
+<p>The points it wins or loses in that step. It is the sum of several bonuses and penalties, each multiplied by a weight (<em>scale</em> in the configuration). The numbers in this table are made up for the example; the real weights are in the environment configuration.</p>
+<div class="tbl"><table>
+<thead><tr><th>Term</th><th>Sign</th><th>Example in one step</th></tr></thead>
+<tbody>
+<tr><td>Linear velocity tracking</td><td class="ok">+</td><td>going at 0.45 m/s when asked for 0.5 → +0.9</td></tr>
+<tr><td>Angular velocity tracking</td><td class="ok">+</td><td>+0.4</td></tr>
+<tr><td>Keep the torso upright (orientation)</td><td class="bad">−</td><td>slightly tilted → −0.1</td></tr>
+<tr><td>Energy spent in the motors (torques / energy)</td><td class="bad">−</td><td>−0.05</td></tr>
+<tr><td>Jerky motion (action rate)</td><td class="bad">−</td><td>−0.02</td></tr>
+<tr><td>Falling (termination)</td><td class="bad">−</td><td>only if it falls → −1</td></tr>
+</tbody></table></div>
+<p>Total for that step: 0.9 + 0.4 − 0.1 − 0.05 − 0.02 = <strong>+1.13</strong>.</p>
+
+<h3>Episode</h3>
+<p>One complete attempt: it starts when the robot appears standing (reset) and ends when it falls or reaches the maximum number of steps. Then it reappears and starts again. In a video game it would be one life.</p>
+<ul>
+  <li><strong>Termination:</strong> the episode ends early because something that must not happen did, such as falling.</li>
+  <li><strong>Truncation:</strong> the episode is cut because it reached the maximum number of steps (<code>episode_length</code>), even if the robot is fine.</li>
+</ul>
+
+<h3>Episode reward (return)</h3>
+<p>The sum of the rewards over all the steps of one attempt. It is the number printed on every <code>step ... reward ...</code> line.</p>
+<ul>
+  <li>Falls at step 30: few bonuses plus the falling penalty → negative, like the initial −6.</li>
+  <li>Lasts all 1,000 steps walking well: many bonuses → clearly positive.</li>
+</ul>
+<p>That is why the curve climbs so much once the robot stops falling: it has many more steps to collect points. Playground also multiplies every reward by the step duration, so the real numbers are smaller than in the example.</p>
+
+<h3>Episode length</h3>
+<p>The maximum number of steps in one attempt. Here it is 1,000 (20 s), what the authors chose for this environment, and it can be changed. It makes the robot restart often, with different poses and commands, and keeps scores comparable.</p>
+<p><strong>How to choose it:</strong> the whole task must fit, with some margin.</p>
+<ul>
+  <li>Walking with a joystick: 20 s is enough to see whether it walks steadily, turns and does not fall.</li>
+  <li>Our hammer handover: a person needs about 4 to 6 s, so we would use about 8 to 10 s (400 to 500 steps).</li>
+  <li><strong>Too short:</strong> there is no time to finish the task, it never collects the final bonus and never learns it.</li>
+  <li><strong>Too long:</strong> GPU time is wasted on steps that teach nothing, and it can learn to stand still collecting "stay upright" bonuses.</li>
+</ul>
+
+<h3>Discount factor (gamma)</h3>
+<p>How much the robot values points that arrive later. With <code>discounting = 0.97</code> it mostly considers the next 1/(1 − 0.97) ≈ 33 steps, about 0.7 s. That is enough for walking. In our task the handover bonus comes seconds after grasping the hammer, so we will probably raise it to 0.99 (about 2 s) or give intermediate bonuses for approaching, grasping and turning (reward shaping).</p>
+
+<h3>Environment steps (timesteps)</h3>
+<p>The total number of steps played, summed over all parallel environments. With 8,192 G1s:</p>
+<ul>
+  <li>5.4 M steps are about 660 steps per robot, about 13 s of experience each.</li>
+  <li>100 M steps are about 4 minutes of life per robot, and in total about <strong>23 days of experience</strong> collected in about 60 minutes of GPU time.</li>
+</ul>
+
+<h3>Policy and critic (value function)</h3>
+<p>The policy is the neural network that turns the observation into an action: the "player", the thing that will run on the real robot. The critic estimates how many points are still to come and is only used during training.</p>
+
+<h3>Evaluation and learning curve</h3>
+<p>About every 5 M steps, Brax pauses learning and plays a few attempts with the policy without random exploration (deterministic), only to measure it. Each measurement is one point of the curve.</p>
+<figure>
+<svg viewBox="0 0 720 280" role="img" aria-label="Sketch of three reward curves: one that rises and flattens, one flat and one that rises and collapses" style="width:100%;height:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px">
+  <line x1="60" y1="240" x2="690" y2="240" style="stroke:var(--muted)"/>
+  <line x1="60" y1="240" x2="60" y2="30" style="stroke:var(--muted)"/>
+  <line x1="60" y1="205" x2="690" y2="205" style="stroke:var(--muted)" stroke-dasharray="4 4"/>
+  <text x="66" y="224" style="fill:var(--muted);font-size:12px">start ≈ −6</text>
+  <text x="600" y="262" style="fill:var(--muted);font-size:12px">steps →</text>
+  <text x="10" y="40" style="fill:var(--muted);font-size:12px">reward</text>
+  <path d="M60 205 C 120 203, 160 195, 220 160 S 330 80, 420 68 S 600 62, 690 60" fill="none" style="stroke:var(--ok)" stroke-width="3"/>
+  <text x="440" y="50" style="fill:var(--ok);font-size:13px">A · learns: rises and flattens</text>
+  <path d="M60 205 C 200 202, 400 198, 690 195" fill="none" style="stroke:var(--muted)" stroke-width="3"/>
+  <text x="470" y="186" style="fill:var(--muted);font-size:13px">B · flat: not learning</text>
+  <path d="M60 205 C 120 200, 180 140, 240 120 S 300 180, 360 130 S 430 110, 480 165 S 600 120, 690 140" fill="none" style="stroke:var(--bad)" stroke-width="3"/>
+  <text x="470" y="132" style="fill:var(--bad);font-size:13px">C · unstable: rises and collapses</text>
+</svg>
+<figcaption>A sketch, not real data. What matters is the shape and the comparison with the starting point.</figcaption>
+</figure>
+<ul>
+  <li><strong>A, learning:</strong> rises slowly, then fast (when it discovers how not to fall) and finally flattens (convergence). Our 100 M run looks like A before the flat part.</li>
+  <li><strong>B, flat:</strong> a badly designed reward, a task that is too hard, or a bug.</li>
+  <li><strong>C, unstable:</strong> usually a learning rate that is too high.</li>
+  <li>Small saw teeth are normal: each evaluation asks for different velocities.</li>
+  <li>A nice curve does not guarantee good motion: the robot may exploit tricks in the reward (reward hacking), such as walking while dragging its feet. That is why we watch a video.</li>
+</ul>
+
+<h2 id="versions">Version problems and how they were fixed</h2>
+<p>Setting up the environment was the hardest part. All of this is already fixed in the notebooks; it is written down because it will happen again when the libraries change.</p>
+<div class="tbl"><table>
+<thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td><code>WinError 206</code> when installing playground on Windows</td><td>File paths longer than 260 characters (orbax package)</td><td>Do not install it on the PC; Playground and Brax only on Colab</td></tr>
+<tr><td><code>Unable to initialize backend 'cuda'</code></td><td>Colab ships JAX for CUDA 13 and the CUDA 12 plugin was installed on top</td><td>Remove the cuda12 plugins, use <code>jax[cuda13]</code></td></tr>
+<tr><td><code>No module named 'brax'</code></td><td>playground does not install Brax</td><td>Install <code>brax</code> separately</td></tr>
+<tr><td><code>cannot import name 'registry'</code></td><td>Playground 1.x (Nov 2026) was rebuilt on MuJoCo Warp + PyTorch</td><td>Pin <code>playground==0.2.0</code>, the last JAX/MJX/Brax release</td></tr>
+<tr><td><code>get_opaque_trace_state</code></td><td>Old Flax with new JAX</td><td>Upgrade <code>flax</code></td></tr>
+<tr><td><code>device_put_replicated is deprecated</code></td><td>Brax 0.14.2 uses functions that JAX 0.12 removed</td><td>A patch at the top of the scripts re-creates them with <code>jax.device_put</code></td></tr>
+<tr><td><code>solver iterations limit reached</code>, <code>linesearch iterations limit reached</code></td><td>Warp engine warning: few solver iterations to run fast</td><td>Not an error; filtered with <code>grep -v "iterations limit reached"</code></td></tr>
+<tr><td><code>W... DynamicSliceFusionRewriterV2</code></td><td>XLA compiler warning while compiling</td><td>Not an error; wait</td></tr>
+<tr><td>Results disappear when coming back to Colab</td><td>Free Colab wipes the machine when it disconnects</td><td>Work inside Google Drive (<code>MyDrive/G1</code>)</td></tr>
+<tr><td>Output stops updating during a long run</td><td>Colab stops refreshing very long cell output</td><td>Training keeps going; results are saved to <code>reward_history.csv</code> at the end</td></tr>
+</tbody></table></div>
+<p>Installation that worked on Colab (Python 3.13, Tesla T4):</p>
+<pre><code>!pip uninstall -y -q jax-cuda12-plugin jax-cuda12-pjrt
+!pip install -q "jax[cuda13]==0.12.1" "mujoco==4.1.0" "mujoco-mjx==4.1.0" "playground==0.2.0" "brax==0.14.2" "flax==0.12.12"
+<span class="c"># then: Runtime → Restart session</span></code></pre>
+<div class="note warn"><strong>Rule of thumb</strong>After any <code>pip install</code> that touches JAX: check with <code>pip list | grep jax</code> that <code>jax</code>, <code>jaxlib</code> and <code>jax-cuda13-*</code> have the same version number, and restart the session.</div>
+
+<h2 id="glossary">Glossary</h2>
+<dl class="gloss">
+  <dt>MJCF / XML</dt><dd>MuJoCo's format for describing robots and scenes.</dd>
+  <dt>body / geom / joint</dt><dd>Rigid body / its shape (for drawing and colliding) / how it moves relative to its parent.</dd>
+  <dt>freejoint</dt><dd>A 6-degree-of-freedom joint: the object moves freely.</dd>
+  <dt>mocap</dt><dd>A body moved by code, not by physics. Used to play back recorded motion.</dd>
+  <dt>qpos / qvel</dt><dd>Positions and velocities of all joints (43 positions in our scene: 36 for the G1 + 7 for the hammer).</dd>
+  <dt>keyframe</dt><dd>A pose stored in the XML, such as <code>home</code> (G1 standing) or <code>knees_bent</code>.</dd>
+  <dt>MJX</dt><dd>MuJoCo written in JAX: runs on a GPU and in parallel.</dd>
+  <dt>vmap / jit / scan</dt><dd>Parallelize / compile / compilable loop, in JAX.</dd>
+  <dt>Environment</dt><dd>Scene + reset + step + observation + reward.</dd>
+  <dt>Step</dt><dd>One turn of the robot: look, act, get points. 0.02 s for the G1.</dd>
+  <dt>Observation</dt><dd>What the robot feels at the start of the step (103 numbers).</dd>
+  <dt>Action</dt><dd>What it decides to do: 29 numbers, one per motor.</dd>
+  <dt>Reward</dt><dd>Points for one step: the sum of bonuses and penalties (reward terms) with their weights.</dd>
+  <dt>Episode</dt><dd>One complete attempt, from reset until it falls or reaches the maximum number of steps.</dd>
+  <dt>Termination</dt><dd>End of an episode because of a failure, such as falling.</dd>
+  <dt>Truncation</dt><dd>End of an episode because it reached the maximum number of steps (episode length).</dd>
+  <dt>Return</dt><dd>Sum of rewards over one attempt; what the evaluations print.</dd>
+  <dt>Discount (gamma)</dt><dd>How much future points are worth compared with immediate ones.</dd>
+  <dt>Policy (actor)</dt><dd>The network that chooses the action. It is what gets deployed on the robot.</dd>
+  <dt>Critic (value)</dt><dd>The network that estimates how much reward is left. Training only.</dd>
+  <dt>Evaluation</dt><dd>Attempts without randomness to measure the policy; each one is a point on the curve.</dd>
+  <dt>Learning curve</dt><dd>Episode reward against training steps.</dd>
+  <dt>Reward hacking</dt><dd>The robot scores points with a trick instead of doing the task well.</dd>
+  <dt>PPO</dt><dd>Proximal Policy Optimization: RL that improves the policy in small, safe steps.</dd>
+  <dt>ONNX</dt><dd>A standard file format for neural networks, runnable without JAX or a GPU.</dd>
+  <dt>sim2sim</dt><dd>Testing a policy trained in one simulator inside a different one.</dd>
+</dl>
+
+<h2 id="next">What comes next</h2>
+<ol>
+  <li>Optionally train for 200 M steps and compare the turning and side-step tracking.</li>
+  <li>Write our own environment <code>G1ToolHandover</code> with the step 2 scene: reset, step, actor and critic observations.</li>
+  <li>Design a phase-based reward: reach, grasp, turn the torso, hand over.</li>
+  <li>Drive the human hand with real data (HOH dataset) and add the shoulder effort with <code>mj_inverse</code>.</li>
+  <li>Export to ONNX and test in MuJoCo CPU and <code>unitree_mujoco</code> (sim2sim), as in step 6.</li>
+</ol>
+</main>
+</div>
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+mermaid.initialize({ startOnLoad: true, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });
+</script>
+</body>
+</html>
