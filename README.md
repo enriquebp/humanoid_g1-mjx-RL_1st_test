@@ -1,5 +1,5 @@
 # Unitree G1 + MJX: learning to walk with PPO, from a free Colab GPU to MuJoCo on a laptop
-
+mujoco, mjx, reinforcement-learning, unitree-g1, ppo
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/enriquebp/humanoid_g1-mjx-RL_1st_test/blob/main/step4_colab.ipynb)
 
 A step-by-step learning project with the **Unitree G1** humanoid in **MuJoCo MJX** and **MuJoCo Playground**.
